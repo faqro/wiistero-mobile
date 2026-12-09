@@ -3,7 +3,7 @@
 // runs. The agent runs on a background thread; the screen shows its log. Keep the app in the foreground (iOS suspends its sockets in
 // the background); it asks the system to keep the screen awake.
 //
-// Where the settings come from, first match wins (see docs/hardware-testing.md):
+// Where the settings come from, first match wins (see docs/platform-development/testing.md in the core repository):
 //   1. launch arguments    --host <ip> --port <n> --ca-file <path> --update-ms <n>
 //   2. environment         WIISTERO_HOST, WIISTERO_PORT   (xcrun simctl launch passes SIMCTL_CHILD_WIISTERO_HOST=... on)
 //   3. Documents/hwtest.ini (the Files app shows the folder: file sharing is on), the same format the consoles use:
@@ -128,7 +128,7 @@ static std::string environment(const char* name) {
 
     if (host.empty()) {
         [self append:@"No host. Pass --host <PC IP address>, set WIISTERO_HOST, or put host=<PC IP address> in hwtest.ini"];
-        [self append:@"(the app's Documents folder, visible in the Files app). See docs/hardware-testing.md."];
+        [self append:@"(the app's Documents folder, visible in the Files app). See the Wiistero docs (testing a platform)."];
         return;
     }
 

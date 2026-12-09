@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-# Release version: <trystero-version><stage><N>[-p<K>] (see docs/versioning.md in the core repository).
+# Release version: <trystero-version><stage><N>[-p<K>] (see docs/reference/versioning.md in the core repository).
 file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" WIISTERO_MOBILE_VERSION_STRING LIMIT_COUNT 1)
 string(STRIP "${WIISTERO_MOBILE_VERSION_STRING}" WIISTERO_MOBILE_VERSION_STRING)
 if(NOT WIISTERO_MOBILE_VERSION_STRING MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(a|b|rc|r)[0-9]+(-p[0-9]+)?$")
@@ -30,7 +30,7 @@ if(NOT WIISTERO_MOBILE_PLATFORM)
     else()
         message(FATAL_ERROR "wiistero-mobile builds for Android or an Apple mobile OS. Configure with "
                             "-DCMAKE_TOOLCHAIN_FILE=<wiistero-mobile>/toolchains/AndroidToolchain.cmake or "
-                            "AppleMobileToolchain.cmake (docs/using.md).")
+                            "AppleMobileToolchain.cmake (docs/getting-started/installation.md in the core repository).")
     endif()
 endif()
 if(WIISTERO_MOBILE_PLATFORM STREQUAL "android")
@@ -41,7 +41,7 @@ else()
     message(FATAL_ERROR "Unknown platform '${WIISTERO_MOBILE_PLATFORM}': expected android, ios, tvos or visionos")
 endif()
 
-# The pack target id of this configuration (docs/packs.md in the core): android-<abi>, ios-arm64, ios-arm64-sim, ...
+# The pack target id of this configuration (docs/reference/packs.md in the core): android-<abi>, ios-arm64, ios-arm64-sim, ...
 if(WIISTERO_MOBILE_PLATFORM STREQUAL "android")
     set(WIISTERO_MOBILE_TARGET "android-${ANDROID_ABI}")
 else()

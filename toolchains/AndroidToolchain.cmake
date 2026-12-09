@@ -37,7 +37,7 @@ if(NOT ANDROID_NDK)
 endif()
 if(NOT ANDROID_NDK OR NOT EXISTS "${ANDROID_NDK}/build/cmake/android.toolchain.cmake")
     message(FATAL_ERROR "Android NDK not found. Install it (sdkmanager \"ndk;27.2.12479018\") and pass -DANDROID_NDK=<dir> or set "
-                        "ANDROID_NDK_HOME (docs/android.md).")
+                        "ANDROID_NDK_HOME (docs/platforms/android.md in the Wiistero core repository).")
 endif()
 
 if(NOT ANDROID_ABI)

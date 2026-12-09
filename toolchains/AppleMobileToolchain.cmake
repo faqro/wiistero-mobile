@@ -3,7 +3,7 @@
 #
 #   cmake -S . -B build-ios-arm64 -DCMAKE_TOOLCHAIN_FILE=toolchains/AppleMobileToolchain.cmake -DWIISTERO_APPLE_TARGET=ios-arm64
 #
-# WIISTERO_APPLE_TARGET is the pack target id (docs/ios.md):
+# WIISTERO_APPLE_TARGET is the pack target id (docs/platforms/ios.md in the Wiistero core repository):
 #
 #   ios-arm64          iPhone / iPad                      tvos-arm64           Apple TV            visionos-arm64      Apple Vision Pro
 #   ios-arm64-sim      simulator on Apple silicon         tvos-arm64-sim                           visionos-arm64-sim
@@ -12,7 +12,7 @@
 # WIISTERO_APPLE_DEPLOYMENT_TARGET overrides the minimum OS version (iOS and tvOS 13.0, visionOS 1.0).
 # The generator is the caller's choice: Unix Makefiles and Ninja build the libraries and unsigned app bundles; the Xcode generator
 # works too. Signing is off (CMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED) so that try_compile() and CI need no signing identity;
-# -DWIISTERO_APPLE_CODE_SIGNING=ON with the Xcode generator and your team turns it on for a device app (docs/ios.md).
+# -DWIISTERO_APPLE_CODE_SIGNING=ON with the Xcode generator and your team turns it on for a device app (docs/platforms/ios.md in the Wiistero core repository).
 
 if(NOT WIISTERO_APPLE_TARGET)
     set(WIISTERO_APPLE_TARGET ios-arm64)

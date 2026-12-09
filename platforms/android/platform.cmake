@@ -3,7 +3,7 @@
 # externalNativeBuild and Android Studio pass the NDK toolchain themselves, which works as well.
 if(NOT ANDROID)
     message(FATAL_ERROR "The android module builds with the NDK: -DCMAKE_TOOLCHAIN_FILE=<wiistero-mobile>/toolchains/AndroidToolchain.cmake "
-                        "(docs/android.md)")
+                        "(docs/platforms/android.md in the Wiistero core repository)")
 endif()
 
 set(WIISTERO_ANDROID_DIR "${CMAKE_CURRENT_LIST_DIR}")

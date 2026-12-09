@@ -3,11 +3,11 @@
 //   cmake -S . -B build-ios-arm64-sim -DCMAKE_TOOLCHAIN_FILE=toolchains/AppleMobileToolchain.cmake -DWIISTERO_APPLE_TARGET=ios-arm64-sim
 //   cmake --build build-ios-arm64-sim -j
 //
-// and run it in the simulator (docs/ios.md): codesign --force --sign - basic_room_ios.app, xcrun simctl install booted ..., launch.
+// and run it in the simulator (docs/platforms/ios.md in the core repository): codesign --force --sign - basic_room_ios.app, xcrun simctl install booted ..., launch.
 //
 // Open the same app id and room with unmodified Trystero in a browser to see both sides talk. The pattern for a real app: create the
 // Client once, call update() from the main thread on a timer or a display link (every callback then runs on the main thread and
-// can touch UIKit), and drop out of the room when the app goes to the background (docs/ios.md explains why).
+// can touch UIKit), and drop out of the room when the app goes to the background (docs/platforms/ios.md in the core repository explains why).
 #import <UIKit/UIKit.h>
 
 #include <memory>
@@ -71,7 +71,7 @@ static NSString* ns(const std::string& s) { return [NSString stringWithUTF8Strin
     // A persistent userId across launches: keep the identity in the app's Documents folder.
     NSString* documents = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
     config.identityPath = std::string([documents UTF8String]) + "/wiistero-identity.key";
-    // wss:// relays are verified against the CA bundle embedded in the library (docs/ios.md).
+    // wss:// relays are verified against the CA bundle embedded in the library (docs/platforms/ios.md in the core repository).
 
     _client = std::make_unique<wiistero::Client>(config);
     if (!_client->initialize()) {

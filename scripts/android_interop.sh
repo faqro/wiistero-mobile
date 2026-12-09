@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Wiistero interoperability scenarios on a running Android emulator or device (adb must see exactly one), against
-# unmodified Trystero 0.27.0 on this machine. This is what .github/workflows/emulator.yml runs; docs/hardware-testing.md
+# unmodified Trystero 0.27.0 on this machine. This is what .github/workflows/emulator.yml runs; docs/platform-development/testing.md in the core repository
 # describes the same procedure by hand.
 #
 #   scripts/android_interop.sh <core checkout> <directory with wiistero_hwtest_android> [extra run-hardware.mjs options]

@@ -4,7 +4,7 @@
 // bundle at build time (platform.cmake: WIISTERO_APPLE_CA_BUNDLE, by default curl.se's copy of Mozilla's root list). A game
 // can always replace it with WiisteroConfig::tls.caBundlePem, for example a bundle it downloads and keeps current. Verifying
 // through Security.framework (SecTrustEvaluateWithError, which also applies the system's trust policies) needs a certificate
-// verification hook in the Platform SPI; docs/ios.md describes the plan.
+// verification hook in the Platform SPI; docs/platforms/ios.md in the Wiistero core repository describes the plan.
 #include "wiistero/spi/platform_cxx.hpp"
 
 #ifdef WIISTERO_APPLE_HAVE_CA_BUNDLE

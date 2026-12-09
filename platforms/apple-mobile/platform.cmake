@@ -3,7 +3,7 @@
 # deployment target of one slice). Any CMake invocation that sets those works, for example Xcode's own `cmake -G Xcode` projects.
 if(NOT CMAKE_SYSTEM_NAME MATCHES "^(iOS|tvOS|visionOS)$")
     message(FATAL_ERROR "The apple-mobile module builds for iOS, tvOS or visionOS: -DCMAKE_TOOLCHAIN_FILE=<wiistero-mobile>/toolchains/"
-                        "AppleMobileToolchain.cmake -DWIISTERO_APPLE_TARGET=ios-arm64 (docs/ios.md). macOS uses the core's hosted module.")
+                        "AppleMobileToolchain.cmake -DWIISTERO_APPLE_TARGET=ios-arm64 (docs/platforms/ios.md in the Wiistero core repository). macOS uses the core's hosted module.")
 endif()
 
 set(WIISTERO_APPLE_MOBILE_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "The apple-mobile module's directory")
@@ -79,7 +79,7 @@ set(WIISTERO_PLATFORM_PACK_COMPILE_DEFINITIONS WIISTERO_PLATFORM_APPLE_MOBILE=1)
 # network usage description (iOS 14+ asks the user before an app talks to LAN addresses, which WebRTC peers on one Wi-Fi do).
 # Used by the examples and the hardware test app of this repository, and available to games that include this module. The
 # result is unsigned: a device build needs your signing identity (`codesign`, or Xcode), a simulator build runs after an
-# ad-hoc `codesign --force --sign -` (docs/ios.md).
+# ad-hoc `codesign --force --sign -` (docs/platforms/ios.md in the Wiistero core repository).
 #   wiistero_apple_package(<executable target> [NAME <display name>] [IDENTIFIER <bundle id>] [VERSION <x.y.z>] [FILE_SHARING])
 # FILE_SHARING lists the app's Documents folder in the Files app (the hardware test app reads hwtest.ini from there).
 function(wiistero_apple_package target)

@@ -1,6 +1,6 @@
 # The mobile hardware-test apps. The scripted scenarios (agent.hpp), the orchestrator (run-hardware.mjs) and the Trystero
 # interop harness live in the core repository (tests/hardware, tests/interop); this directory only holds the per-platform
-# entry points. See docs/hardware-testing.md.
+# entry points. See docs/platform-development/testing.md in the core repository.
 set(WIISTERO_CORE_TESTS "${WIISTERO_CORE_DIR}/tests")
 include_directories(${WIISTERO_CORE_DIR}/src ${WIISTERO_CORE_TESTS}/hardware ${WIISTERO_CORE_TESTS}/interop)
 

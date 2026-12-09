@@ -3,7 +3,7 @@
 // scenarios against unmodified Trystero 0.27.0 that the desktop CI runs:
 //
 //   adb push build-android-arm64-v8a/tests/hardware/wiistero_hwtest_android /data/local/tmp/
-//   adb push cacert.pem /data/local/tmp/wiistero/cacert.pem                       # only for --public (see docs/hardware-testing.md)
+//   adb push cacert.pem /data/local/tmp/wiistero/cacert.pem                       # only for --public (see docs/platform-development/testing.md in the core repository)
 //   adb shell /data/local/tmp/wiistero_hwtest_android --host 192.168.1.50 --port 7777
 //
 // Options:
@@ -13,7 +13,7 @@
 //   --ca-file <path>   PEM bundle for wss:// relays; default: Android's system trust store (no file needed)
 //   --update-ms <n>    pause between update() calls, default 5
 //
-// Output goes to stdout (adb shell shows it) and to logcat (tag "wiistero-hwtest"). See docs/android.md.
+// Output goes to stdout (adb shell shows it) and to logcat (tag "wiistero-hwtest"). See docs/platforms/android.md in the core repository.
 #include <android/log.h>
 #include <ifaddrs.h>
 #include <malloc.h>

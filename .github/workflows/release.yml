@@ -3,7 +3,7 @@ name: release
 # Builds the Android and Apple mobile packs when a GitHub release is published in this repository (and only then). Create the release
 # (Releases > Draft a new release) with a tag that equals v<VERSION>, for example v0.27.0a7: this workflow builds every target at that
 # tag, attests the packs and attaches them to the release you created. Nothing is built or published without that explicit step.
-# Games then reference this repository by URL and that tag (docs/using.md).
+# Games then reference this repository by URL and that tag (docs/getting-started/installation.md in the core repository).
 #
 # Published per release: one pack per target (android-arm64-v8a, android-armeabi-v7a, android-x86_64, android-x86, ios-arm64,
 # ios-arm64-sim, ios-x64-sim), the Android Prefab AAR (all four ABIs) and Wiistero.xcframework (the iOS device and simulator slices).

@@ -7,7 +7,7 @@
 //
 // Open the same app id and room with unmodified Trystero in a browser to see both sides talk. An app uses the same calls from
 // its own native code (a JNI library, a game engine): create the Client once, call update() on one thread (a game loop, a
-// Handler), and treat every callback as running on that thread. docs/android.md has the integration notes.
+// Handler), and treat every callback as running on that thread. docs/platforms/android.md in the core repository has the integration notes.
 #include <atomic>
 #include <chrono>
 #include <csignal>
