@@ -11,15 +11,14 @@ visionOS 1+ use the same module. See [platforms.md](https://github.com/faqro/wii
 | Piece | State |
 | --- | --- |
 | Protocol, crypto, signaling, actions, room logic | Shared with every platform: **verified** on desktop against Trystero 0.27.0 (the core's CI also builds and tests it on macOS) |
-| Build for iOS (`ios-arm64`, `ios-arm64-sim`, `ios-x64-sim`) | **Written, not yet built.** No macOS machine has run these builds: the `apple` CI jobs (macOS runners) are their first build. Expect to fix compile or link problems on that first run |
-| Platform layer (`platforms/apple-mobile/`): BSD sockets, embedded CA bundle | **Not run.** The sockets are the hosted module's, which the core's CI runs on macOS; the trust store is new |
-| WebRTC engine on iOS (libdatachannel + libjuice + usrsctp + mbedTLS) | **Not built.** The same libraries run on macOS (core CI); an iOS build of them is untried here |
-| Example app, hardware test app (UIKit) | **Not compiled or run** |
+| Build for iOS (`ios-arm64`, `ios-arm64-sim`, `ios-x64-sim`) | **Builds** (the `apple` CI jobs on macOS runners), WebRTC included. Output: a pack per slice and `Wiistero.xcframework` |
+| Platform layer (`platforms/apple-mobile/`): BSD sockets, embedded CA bundle | **Not run** on a simulator or device. The sockets are the hosted module's, which the core's CI runs on macOS |
+| WebRTC engine on iOS (libdatachannel + libjuice + usrsctp + mbedTLS) | **Not run** on a simulator or device |
+| Example app, hardware test app (UIKit) | **Not run** |
 | tvOS, visionOS | **Experimental**: the toolchain file and the module accept them; CI does not build them |
 | Real iPhones / iPads, the simulator | **Not tested.** The release gate ([hardware-testing.md](hardware-testing.md)) has not been run |
 
-This page documents the intended behaviour; the status table is the truth. When the first CI run goes green, the simulator run in
-[Testing](#testing) is the next gate.
+The simulator run in [Testing](#testing) is the next gate.
 
 ## Building
 
@@ -80,7 +79,7 @@ What an app has to do:
   `WIISTERO_APPLE_CA_BUNDLE_SHA256`), a path to a PEM file, or `NONE` (the app then sets `WiisteroConfig::tls.caBundlePem` itself, for example a bundle it downloads and keeps current). The bundle is the one limitation
   versus a system trust store: a root that Apple adds or revokes between your release and a user's launch is not seen. The better design is verifying through Security.framework (`SecTrustEvaluateWithError`), which also applies the system's trust
   policies and revocation; that needs a certificate-verification hook in the Platform SPI (the core's `DESIGNPLAN.md` lists `verify_certificate(chain)` among the SPI v2 groups) and is planned once the hook exists.
-* **Pack contents.** The pack lists no frameworks to link: the library itself uses none (the core's hosted module links Security.framework and CoreFoundation on macOS only for its trust store). The first macOS build confirms it.
+* **Pack contents.** The pack lists no frameworks to link: the library itself uses none (the core's hosted module links Security.framework and CoreFoundation on macOS only for its trust store).
 
 ## Testing
 
@@ -105,7 +104,7 @@ and keep the app in the foreground. Procedure, options and the release-gate chec
 
 ## Known gaps
 
-* **Not built or run yet.** See the status table: the first macOS CI run, then the simulator run above, then a device, are the open steps.
+* **Not run yet.** The simulator run above, then a device, are the open steps.
 * **No Swift API.** The library is C++; use it from Objective-C++ or C++ code. A Swift/Objective-C facade is planned.
 * **Embedded CA bundle instead of the system trust policy** (see Port notes).
 * **No lifecycle or network-change hooks.** The Platform SPI (v1) has no "the app is going to the background" or "the network changed" callback; the app leaves and re-joins rooms itself.

@@ -16,8 +16,7 @@ The Wiistero core itself is not in this repository: it is pulled in at the versi
 Status: **Android** builds with the complete WebRTC stack and **passed the interoperability scenarios against unmodified Trystero 0.27.0**
 in an API 34 emulator (Nostr and MQTT, trickle and non-trickle, both offer directions, and the public `wss://` relays verified against
 Android's own trust store): [docs/android.md](docs/android.md). It has **not** been tested on a physical device yet.
-**iOS** is written, but no macOS machine has built it yet: the first run of the `apple` CI jobs is its first build, and it has not run in the
-simulator or on a device: [docs/ios.md](docs/ios.md).
+**iOS** builds with the complete WebRTC stack, but it has not run in the simulator or on a device yet: [docs/ios.md](docs/ios.md).
 
 ## Use it in a game
 
