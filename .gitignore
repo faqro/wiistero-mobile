@@ -1,0 +1,10 @@
+build*/
+node_modules/
+*.log
+.vs/
+.idea/
+.gradle/
+.cxx/
+local.properties
+*.iml
+dist/

@@ -1,0 +1,117 @@
+name: build
+
+# Builds one mobile target (an Android ABI or an Apple slice) on its runner. Called by this repository's ci.yml, core-bump.yml,
+# emulator.yml and release.yml. Nothing here is specific to which core version is built: leave core_ref empty to build against
+# the tag in core.lock.
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: 'Pack target id: android-arm64-v8a, android-armeabi-v7a, android-x86_64, android-x86, ios-arm64, ios-arm64-sim or ios-x64-sim'
+        type: string
+        required: true
+      mobile_repository:
+        type: string
+        required: true
+      mobile_ref:
+        type: string
+        default: ''
+      core_repository:
+        description: 'Build against this core checkout instead of core.lock (with core_ref)'
+        type: string
+        default: ''
+      core_ref:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  # Pinned to the NDK the Android module was developed and verified against (r27c, an LTS release); bump it deliberately.
+  ANDROID_NDK_VERSION: 27.2.12479018
+
+jobs:
+  build:
+    # macos-15 carries the Xcode 16 / iOS 18 SDK the Apple slices were developed against; the runner image is pinned on purpose.
+    runs-on: ${{ startsWith(inputs.target, 'android-') && 'ubuntu-latest' || 'macos-15' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.mobile_repository }}
+          ref: ${{ inputs.mobile_ref }}
+      - uses: actions/checkout@v4
+        if: inputs.core_ref != ''
+        with:
+          repository: ${{ inputs.core_repository }}
+          ref: ${{ inputs.core_ref }}
+          path: core
+      - name: Install the pinned NDK
+        if: startsWith(inputs.target, 'android-')
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+          ls "$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION/build/cmake/android.toolchain.cmake"
+      - name: Make sure Ninja is installed
+        if: startsWith(inputs.target, 'ios-')
+        run: command -v ninja || brew install ninja
+      - name: Configure
+        run: |
+          core=""
+          if [ -n "${{ inputs.core_ref }}" ]; then core="-DWIISTERO_CORE_DIR=$GITHUB_WORKSPACE/core"; fi
+          case "${{ inputs.target }}" in
+            android-*)
+              cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchains/AndroidToolchain.cmake \
+                    -DANDROID_ABI="${INPUT_TARGET#android-}" -DCMAKE_BUILD_TYPE=Release $core ;;
+            ios-*)
+              cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=toolchains/AppleMobileToolchain.cmake \
+                    -DWIISTERO_APPLE_TARGET="$INPUT_TARGET" -DCMAKE_BUILD_TYPE=Release $core ;;
+            *) echo "unknown target $INPUT_TARGET"; exit 1 ;;
+          esac
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+      - name: Build (library, example, hardware test app)
+        run: cmake --build build -j
+      - name: Stage the pre-built pack
+        run: |
+          cmake --build build --target wiistero_pack
+          # Where the stage lands depends on how the core was added (fetched from core.lock or a local checkout): ask CMake.
+          stage="$(sed -n 's/^WIISTERO_PACK_STAGE_DIR:INTERNAL=//p' build/CMakeCache.txt)"
+          test -d "$stage"
+          echo "WIISTERO_STAGE=$stage" >> "$GITHUB_ENV"
+      - name: A game builds against the pack without compiling Wiistero
+        run: |
+          core_dir="$(sed -n 's/^WIISTERO_CORE_SOURCE_DIR:INTERNAL=//p' build/CMakeCache.txt)"
+          case "$INPUT_TARGET" in
+            android-*) args="-DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/toolchains/AndroidToolchain.cmake -DANDROID_ABI=${INPUT_TARGET#android-}" ;;
+            *) args="-DCMAKE_TOOLCHAIN_FILE=$GITHUB_WORKSPACE/toolchains/AppleMobileToolchain.cmake -DWIISTERO_APPLE_TARGET=$INPUT_TARGET" ;;
+          esac
+          # CMAKE_FIND_ROOT_PATH as well as CMAKE_PREFIX_PATH: the NDK's toolchain restricts find_package() to the sysroot.
+          cmake -S $core_dir/tests/consumer-pack -B build-consumer -G Ninja $args \
+                -DCMAKE_PREFIX_PATH=$WIISTERO_STAGE -DCMAKE_FIND_ROOT_PATH=$WIISTERO_STAGE
+          cmake --build build-consumer
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+      - name: Package the Android test programs
+        if: startsWith(inputs.target, 'android-')
+        run: |
+          mkdir -p hwtest
+          cp build/examples/basic_room_android build/tests/hardware/wiistero_hwtest_android hwtest/
+      - name: Package the iOS test apps (simulator builds are ad-hoc signed so that the simulator accepts them)
+        if: startsWith(inputs.target, 'ios-')
+        run: |
+          mkdir -p hwtest
+          for app in build/examples/basic_room_ios.app build/tests/hardware/wiistero_hwtest_ios.app; do
+            case "$INPUT_TARGET" in *-sim) codesign --force --sign - "$app" ;; esac
+            ditto -c -k --keepParent "$app" "hwtest/$(basename "$app").zip"
+          done
+        env:
+          INPUT_TARGET: ${{ inputs.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wiistero-hwtest-${{ inputs.target }}
+          path: hwtest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-${{ inputs.target }}
+          path: ${{ env.WIISTERO_STAGE }}

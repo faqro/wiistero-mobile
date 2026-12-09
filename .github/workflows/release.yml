@@ -1,0 +1,166 @@
+name: release
+
+# Builds the Android and Apple mobile packs when a GitHub release is published in this repository (and only then). Create the release
+# (Releases > Draft a new release) with a tag that equals v<VERSION>, for example v0.27.0a7: this workflow builds every target at that
+# tag, attests the packs and attaches them to the release you created. Nothing is built or published without that explicit step.
+# Games then reference this repository by URL and that tag (docs/using.md).
+#
+# Published per release: one pack per target (android-arm64-v8a, android-armeabi-v7a, android-x86_64, android-x86, ios-arm64,
+# ios-arm64-sim, ios-x64-sim), the Android Prefab AAR (all four ABIs) and Wiistero.xcframework (the iOS device and simulator slices).
+#
+# Platform-only fixes: set VERSION to <core version>-p<K> (for example 0.27.0r5-p1) and release that tag; core.lock keeps pointing at the core tag.
+# Mark a/b/rc versions as pre-releases when you create the release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag to (re)build and attach the packs to, for example v0.27.0a7'
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_NDK_VERSION: 27.2.12479018
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      core_git: ${{ steps.plan.outputs.core_git }}
+      core_tag: ${{ steps.plan.outputs.core_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+      - id: plan
+        run: |
+          tag="${{ github.event.release.tag_name || github.event.inputs.tag }}"
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ "$tag" != "v$version" ]; then
+            echo "The release tag ($tag) does not match VERSION (v$version) at that tag"; exit 1
+          fi
+          core_git="$(sed -n 's/^git = "\(.*\)"/\1/p' core.lock)"
+          core_tag="$(sed -n 's/^tag = "\(.*\)"/\1/p' core.lock)"
+          # The release is named after the core release it was built against (plus an optional -pK platform patch).
+          if [ "v${version%-p*}" != "${core_tag%-p*}" ]; then
+            echo "VERSION ($version) does not match core.lock ($core_tag) apart from a -pK suffix"; exit 1
+          fi
+          {
+            echo "version=$version"; echo "tag=$tag"
+            echo "core_git=$core_git"; echo "core_tag=$core_tag"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [android-arm64-v8a, android-armeabi-v7a, android-x86_64, android-x86, ios-arm64, ios-arm64-sim, ios-x64-sim]
+    uses: ./.github/workflows/build.yml
+    with:
+      target: ${{ matrix.target }}
+      mobile_repository: ${{ github.repository }}
+      mobile_ref: ${{ needs.plan.outputs.tag }}
+
+  xcframework:
+    # Wiistero.xcframework: the iOS device slice and one fat simulator slice (scripts/make_xcframework.sh).
+    needs: [plan, build]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: stages
+          pattern: stage-ios-*
+      - name: Assemble the xcframework
+        run: |
+          bash scripts/make_xcframework.sh xcframework stages/stage-ios-arm64 stages/stage-ios-arm64-sim stages/stage-ios-x64-sim
+          mkdir -p dist
+          cp xcframework/Wiistero.xcframework.zip "dist/wiistero-${{ needs.plan.outputs.version }}-ios.xcframework.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xcframework
+          path: dist
+
+  pack:
+    needs: [plan, build, xcframework]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.tag }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Core tooling at the pinned tag
+        run: git clone --depth 1 --branch "${{ needs.plan.outputs.core_tag }}" "${{ needs.plan.outputs.core_git }}" core
+      - name: The pinned NDK (for llvm-ar, which merges the AAR's libraries)
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ANDROID_NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          path: stages
+          pattern: stage-*
+      - uses: actions/download-artifact@v4
+        with:
+          name: xcframework
+          path: dist
+      - name: Create the packs
+        run: |
+          deps="--dependency mbedtls=$(sed -n 's/^set(WIISTERO_MBEDTLS_VERSION "\([^"]*\)".*/\1/p' core/cmake/dependencies.cmake)"
+          deps="$deps --dependency libdatachannel=$(sed -n 's/^set(WIISTERO_LIBDATACHANNEL_TAG "\([^"]*\)".*/\1/p' core/cmake/dependencies.cmake)"
+          common="--out dist --git https://github.com/${{ github.repository }} --tag ${{ needs.plan.outputs.tag }} --commit $(git rev-parse HEAD) --core-version ${{ needs.plan.outputs.core_tag }} $deps"
+          for stage in stages/stage-*; do
+            target="${stage#stages/stage-}"
+            case "$target" in
+              android-*) module=platforms/android; toolchain="Android NDK r27c (${ANDROID_NDK_VERSION}), API level 24, c++_static" ;;
+              ios-*) module=platforms/apple-mobile; toolchain="Xcode (macos-15 runner image), deployment target iOS 13.0" ;;
+              *) echo "unexpected stage $stage"; exit 1 ;;
+            esac
+            python3 core/scripts/make_pack.py --stage "$stage" --target "$target" --module "$module" --toolchain "$toolchain" $common
+          done
+      - name: The Android Prefab AAR
+        run: |
+          args=""
+          for stage in stages/stage-android-*; do
+            args="$args --stage ${stage#stages/stage-android-}=$stage"
+          done
+          python3 scripts/make_aar.py --out dist --ar "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" $args
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/wiistero-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packs
+          path: dist
+
+  attach:
+    # Attaches the packs to the release that was created by hand; it never creates or edits a release itself.
+    needs: [plan, pack]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packs
+          path: dist
+      - name: Checksums
+        run: (cd dist && sha256sum wiistero-* > SHA256SUMS)
+      - name: Attach the packs to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "${{ needs.plan.outputs.tag }}" dist/* --clobber

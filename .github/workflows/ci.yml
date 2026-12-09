@@ -1,0 +1,91 @@
+name: ci
+
+# Path-filtered: the Android jobs run only when the Android module (or something shared) changed, the Apple jobs likewise.
+# `ci-required` is the one status check to require in branch protection.
+#
+# A core bump is not built here: the core-bump workflow builds every target on its own branch before it opens the pull request, so
+# the bump branch and the commit that merges it are skipped (every job below is skipped, and ci-required then passes).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    if: ${{ !startsWith(github.head_ref, 'core-bump/') && !startsWith(github.event.head_commit.message, 'Build against core') }}
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+      apple: ${{ steps.filter.outputs.apple }}
+      common: ${{ steps.filter.outputs.common }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            android:
+              - 'platforms/android/**'
+              - 'toolchains/AndroidToolchain.cmake'
+              - 'examples/basic-room/android_main.cpp'
+              - 'tests/hardware/android_main.cpp'
+            apple:
+              - 'platforms/apple-mobile/**'
+              - 'toolchains/AppleMobileToolchain.cmake'
+              - 'examples/basic-room/ios_main.mm'
+              - 'tests/hardware/ios_main.mm'
+              - 'scripts/make_xcframework.sh'
+            common:
+              - 'cmake/**'
+              - 'CMakeLists.txt'
+              - 'core.lock'
+              - 'VERSION'
+              - 'examples/CMakeLists.txt'
+              - 'tests/hardware/CMakeLists.txt'
+              - '.github/workflows/build.yml'
+              - '.github/workflows/ci.yml'
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true' || needs.changes.outputs.common == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [android-arm64-v8a, android-armeabi-v7a, android-x86_64, android-x86]
+    uses: ./.github/workflows/build.yml
+    with:
+      target: ${{ matrix.target }}
+      mobile_repository: ${{ github.repository }}
+      mobile_ref: ${{ github.sha }}
+
+  apple:
+    needs: changes
+    if: needs.changes.outputs.apple == 'true' || needs.changes.outputs.common == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ios-arm64, ios-arm64-sim, ios-x64-sim]
+    uses: ./.github/workflows/build.yml
+    with:
+      target: ${{ matrix.target }}
+      mobile_repository: ${{ github.repository }}
+      mobile_ref: ${{ github.sha }}
+
+  ci-required:
+    if: always()
+    needs: [changes, android, apple]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job that ran passed
+        run: |
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "A required job failed or was cancelled"; exit 1
+          fi

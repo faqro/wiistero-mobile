@@ -1,0 +1,59 @@
+name: android-emulator
+
+# The interoperability scenarios on an Android emulator: the Wiistero hardware-test agent (x86_64 build) runs in an API 34 emulator and the
+# orchestrator from the core repository drives it against unmodified Trystero 0.27.0 on the runner (Nostr and MQTT, trickle and
+# non-trickle, both offer directions, and the public relays with wss:// certificate verification against Android's system trust
+# store). Not part of ci-required: an emulator on a hosted runner is slower and less predictable than a build, so it runs on demand
+# and nightly instead of on every pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      options:
+        description: 'Extra run-hardware.mjs options, for example "--quick --public"'
+        required: false
+        default: '--quick --both-directions --public'
+  schedule:
+    - cron: '23 4 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      target: android-x86_64
+      mobile_repository: ${{ github.repository }}
+      mobile_ref: ${{ github.sha }}
+
+  interop:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The core's orchestrator and Trystero harness, at the tag pinned in core.lock
+        run: |
+          core_git="$(sed -n 's/^git = "\(.*\)"/\1/p' core.lock)"
+          core_tag="$(sed -n 's/^tag = "\(.*\)"/\1/p' core.lock)"
+          git clone --depth 1 --branch "$core_tag" "$core_git" core
+          (cd core/tests/interop && npm install)
+      - uses: actions/download-artifact@v4
+        with:
+          name: wiistero-hwtest-android-x86_64
+          path: hwtest
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the scenarios in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash scripts/android_interop.sh core hwtest ${{ github.event.inputs.options || '--quick --both-directions --public' }}

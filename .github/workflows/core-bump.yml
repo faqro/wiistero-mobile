@@ -1,0 +1,117 @@
+name: core-bump
+
+# Follows the Wiistero core. When a new core release exists, this workflow
+#   1. pushes a branch that updates core.lock and VERSION to it,
+#   2. builds every Android ABI and Apple slice on that branch (the only place the mobile builds run for a core change: the core's own
+#      CI builds no mobile target), and
+#   3. only if all builds pass, opens a pull request and merges it.
+# Publishing packs is a separate, explicit step: create a release for the new tag (release.yml).
+#
+# Triggers: the core's release workflow sends a `core-release` dispatch (needs a token there), and a schedule polls in case
+# it did not (git ls-remote needs no credentials for a public core).
+on:
+  repository_dispatch:
+    types: [core-release]
+  schedule:
+    - cron: '47 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      stable_only:
+        description: 'Ignore pre-release (a/b/rc) tags'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      bump: ${{ steps.branch.outputs.bump }}
+      tag: ${{ steps.core.outputs.newest }}
+      branch: ${{ steps.branch.outputs.branch }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the newest core release
+        id: core
+        run: |
+          core_git="$(sed -n 's/^git = "\(.*\)"/\1/p' core.lock)"
+          current="$(sed -n 's/^tag = "\(.*\)"/\1/p' core.lock)"
+          stable=""
+          if [ "${{ github.event.inputs.stable_only }}" = "true" ]; then stable=--stable; fi
+          newest="$(git ls-remote --tags --refs "$core_git" | python3 scripts/latest_core_tag.py $stable)"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+      - name: Push the bump branch
+        id: branch
+        if: steps.core.outputs.newest != '' && steps.core.outputs.newest != steps.core.outputs.current
+        env:
+          GH_TOKEN: ${{ secrets.BUMP_TOKEN || github.token }}
+        run: |
+          newest="${{ steps.core.outputs.newest }}"
+          branch="core-bump/$newest"
+          # An earlier run may have pushed the branch and then failed a build: the builds below simply run again on it.
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "$branch already exists"
+          else
+            git config user.name "wiistero-bot"
+            git config user.email "wiistero-bot@users.noreply.github.com"
+            git checkout -b "$branch"
+            sed -i "s|^tag = .*|tag = \"$newest\"|" core.lock
+            echo "${newest#v}" > VERSION
+            git commit -am "Build against core $newest"
+            git push origin "$branch"
+          fi
+          echo "bump=true" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    if: needs.prepare.outputs.bump == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [android-arm64-v8a, android-armeabi-v7a, android-x86_64, android-x86]
+    uses: ./.github/workflows/build.yml
+    with:
+      target: ${{ matrix.target }}
+      mobile_repository: ${{ github.repository }}
+      mobile_ref: ${{ needs.prepare.outputs.branch }}
+
+  apple:
+    needs: prepare
+    if: needs.prepare.outputs.bump == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [ios-arm64, ios-arm64-sim, ios-x64-sim]
+    uses: ./.github/workflows/build.yml
+    with:
+      target: ${{ matrix.target }}
+      mobile_repository: ${{ github.repository }}
+      mobile_ref: ${{ needs.prepare.outputs.branch }}
+
+  pull-request:
+    # Runs only when all mobile builds passed.
+    needs: [prepare, android, apple]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open the pull request and merge it
+        env:
+          GH_TOKEN: ${{ secrets.BUMP_TOKEN || github.token }}
+        run: |
+          newest="${{ needs.prepare.outputs.tag }}"
+          branch="${{ needs.prepare.outputs.branch }}"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')" ]; then
+            if ! gh pr create --base main --head "$branch" --title "Build against core $newest" \
+              --body "Automatic bump of core.lock (and VERSION) to the new core release $newest. The Android and Apple builds passed on this branch (core-bump workflow). After merging, create a release $newest to build and publish the packs."; then
+              echo "::error::Could not open the pull request. Enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or add a BUMP_TOKEN secret (a personal access token with contents and pull-requests write). The branch $branch is pushed and its builds passed: you can also open the pull request by hand."
+              exit 1
+            fi
+          fi
+          # The builds already passed. Merge now; if branch protection wants checks that never report on a bot-created pull
+          # request, fall back to auto-merge, and then to merging by hand.
+          gh pr merge "$branch" --squash || gh pr merge "$branch" --auto --squash || echo "could not merge automatically; merge the pull request by hand"

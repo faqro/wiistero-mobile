@@ -1,0 +1,41 @@
+# Platform descriptor (read by tools/CI; the build itself reads platform.cmake).
+[platform]
+name = "apple-mobile"
+description = "iOS 13+, tvOS 13+ and visionOS 1+ (device and simulator): BSD sockets from the hosted module, an embedded CA bundle"
+spi_version = 1
+default_profile = "lite"
+
+# Static libraries, one build per slice. The release workflow also assembles Wiistero.xcframework from the iOS slices
+# (device + one fat simulator library); scripts/make_xcframework.sh.
+[[target]]
+id = "ios-arm64"
+runner = "macos-15"
+
+[[target]]
+id = "ios-arm64-sim"
+runner = "macos-15"
+
+[[target]]
+id = "ios-x64-sim"
+runner = "macos-15"
+
+# Experimental: the module builds for them, CI does not (yet).
+[[target]]
+id = "tvos-arm64"
+runner = "macos-15"
+experimental = true
+
+[[target]]
+id = "tvos-arm64-sim"
+runner = "macos-15"
+experimental = true
+
+[[target]]
+id = "visionos-arm64"
+runner = "macos-15"
+experimental = true
+
+[[target]]
+id = "visionos-arm64-sim"
+runner = "macos-15"
+experimental = true

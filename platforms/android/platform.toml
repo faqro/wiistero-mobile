@@ -1,0 +1,23 @@
+# Platform descriptor (read by tools/CI; the build itself reads platform.cmake).
+[platform]
+name = "android"
+description = "Android 7.0 (API 24) and later, built with the NDK: BSD sockets from the hosted module, the system CA directory"
+spi_version = 1
+default_profile = "lite"
+
+# One build per ABI. NDK r27 (LTS), API level 24 minimum, c++_static by default.
+[[target]]
+id = "android-arm64-v8a"
+runner = "ubuntu-latest"
+
+[[target]]
+id = "android-armeabi-v7a"
+runner = "ubuntu-latest"
+
+[[target]]
+id = "android-x86_64"
+runner = "ubuntu-latest"
+
+[[target]]
+id = "android-x86"
+runner = "ubuntu-latest"
