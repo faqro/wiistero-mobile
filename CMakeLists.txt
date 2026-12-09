@@ -64,6 +64,12 @@ set(WIISTERO_BUILD_HARDWARE_TEST OFF CACHE BOOL "" FORCE)
 include(cmake/WiisteroCore.cmake)
 wiistero_mobile_add_core()
 
+# The core builds as C++17 (set in its own directory); the examples and test apps here include its headers, which need it too.
+# Apple's clang defaults to an older standard, the NDK's to C++17.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 option(WIISTERO_MOBILE_BUILD_EXAMPLES "Build the mobile examples" ${WIISTERO_MOBILE_IS_TOP_LEVEL})
 option(WIISTERO_MOBILE_BUILD_HARDWARE_TEST "Build the mobile hardware test app" ${WIISTERO_MOBILE_IS_TOP_LEVEL})
 
