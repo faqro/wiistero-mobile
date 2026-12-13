@@ -4,7 +4,7 @@ name: android-emulator
 # orchestrator from the core repository drives it against unmodified Trystero 0.27.0 on the runner (Nostr and MQTT, trickle and
 # non-trickle, both offer directions, and the public relays with wss:// certificate verification against Android's system trust
 # store). Not part of ci-required: an emulator on a hosted runner is slower and less predictable than a build, so it runs on demand
-# and nightly instead of on every pull request.
+# and weekly (Mondays) instead of on every pull request.
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ on:
         required: false
         default: '--quick --both-directions --public'
   schedule:
-    - cron: '23 4 * * *'
+    - cron: '23 4 * * 1'
 
 permissions:
   contents: read
@@ -56,4 +56,5 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          script: bash scripts/android_interop.sh core hwtest ${{ github.event.inputs.options || '--quick --both-directions --public' }}
+          # One retry: the scenarios use public STUN and relays, and a dropped connection mid-run is not a regression.
+          script: bash -c 'opts="$1"; bash scripts/android_interop.sh core hwtest $opts || bash scripts/android_interop.sh core hwtest $opts' _ "${{ github.event.inputs.options || '--quick --both-directions --public' }}"
